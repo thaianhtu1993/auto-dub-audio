@@ -108,7 +108,8 @@ def run(home):
                 width=1180,height=820,min_size=(740,540),background_color="#0D1016",
                 confirm_close=True,
             )
-            webview.start(gui="edgechromium",private_mode=False,storage_path=str(home/"webview"))
+            webview.start(gui="edgechromium", private_mode=False,
+                          icon=str(ROOT / "AutoThuyetMinh.ico"), storage_path=str(home / "webview"))
         finally:
             server.should_exit = True
             thread.join()

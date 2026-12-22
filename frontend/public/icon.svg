@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Auto Thuyết Minh</title>
+  <defs>
+    <linearGradient id="tile" x2=".8" y2="1">
+      <stop stop-color="#224353"/>
+      <stop offset="1" stop-color="#091222"/>
+    </linearGradient>
+    <linearGradient id="voice" x1=".2" x2=".8" y2="1">
+      <stop stop-color="#abffde"/>
+      <stop offset=".52" stop-color="#66f2ce"/>
+      <stop offset="1" stop-color="#17c6ca"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#tile)" stroke="#39606c" stroke-width="2"/>
+  <path fill="url(#voice)" d="M45 23H83Q111 23 111 51V67Q111 95 83 95H61L40 109Q35 112 35 106V94Q17 90 17 67V51Q17 23 45 23Z"/>
+  <g fill="#102538">
+    <rect x="30" y="51" width="8" height="17" rx="4"/>
+    <rect x="43" y="37" width="8" height="45" rx="4"/>
+    <rect x="56" y="45" width="8" height="29" rx="4"/>
+    <path d="M71 44Q71 38 76 41L99 56Q104 59.5 99 63L76 78Q71 81 71 75Z"/>
+  </g>
+</svg>

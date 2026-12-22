@@ -165,3 +165,16 @@ it("opens the flagged spoken text from a timing review", async () => {
   expect(screen.queryByRole("progressbar")).toBeNull();
   expect(editor.disabled).toBe(false);
 });
+
+it("shows the free app notice and creator contact from About", async () => {
+  server();
+  render(<Studio />);
+  const dialog = screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
+  dialog.showModal = () => { dialog.open = true; };
+  fireEvent.click(screen.getByRole("button", { name: "About" }));
+  expect(screen.getByRole("dialog", { name: "Auto Thuyết Minh" })).toBe(dialog);
+  expect(screen.getByText("This app is free.")).toBeTruthy();
+  expect(screen.getByText(/ask the seller for a refund/)).toBeTruthy();
+  expect(screen.getByRole("link").getAttribute("href")).toBe("mailto:thaianhtu1993@gmail.com");
+  expect(screen.getByRole("button", { name: "Close" }).closest("form")?.method).toBe("dialog");
+});

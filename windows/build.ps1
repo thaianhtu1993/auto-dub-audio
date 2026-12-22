@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $launcherSource = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'Launcher.cs')).FullName
+$icon = Join-Path $PSScriptRoot "AutoThuyetMinh.ico"
 $installerScript = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'setup.iss')).FullName
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $build = Join-Path $PWD 'build'
@@ -11,8 +12,9 @@ New-Item -ItemType Directory -Path "$app/tools","$app/frontend" | Out-Null
 
 # Pass native absolute paths to the .NET Framework compiler before downloading dependencies.
 $launcher = Join-Path $app 'AutoThuyetMinh.exe'
+Copy-Item -LiteralPath $icon -Destination $app
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $csc /nologo /target:winexe /platform:x64 /codepage:65001 /reference:System.Windows.Forms.dll "/out:$launcher" $launcherSource
+& $csc /nologo /target:winexe /platform:x64 /codepage:65001 /reference:System.Windows.Forms.dll "/win32icon:$icon" "/out:$launcher" $launcherSource
 if (!(Test-Path -LiteralPath $launcher -PathType Leaf)) { throw "Missing launcher: $launcher" }
 
 Push-Location frontend

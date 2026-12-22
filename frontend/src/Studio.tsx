@@ -107,6 +107,7 @@ export function Studio() {
   const [index, setIndex] = useState(0);
   const [seconds, setSeconds] = useState<30 | 300>(30);
   const [mkv, setMkv] = useState(false);
+  const about = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const timeline = useRef<HTMLDivElement>(null);
   const status = useJob();
@@ -246,14 +247,29 @@ export function Studio() {
       <header>
         <div className="row">
           <strong>
-            <span className="logo" aria-hidden>
-              ▂▅█▃▆
-            </span>{" "}
+            <img className="logo" src="/icon.svg" alt="" width="34" height="34" />
             Auto Thuyết Minh
           </strong>
-          <small>●　Local studio</small>
+          <div className="row">
+            <small>●　Local studio</small>
+            <button onClick={() => about.current?.showModal()}>About</button>
+          </div>
         </div>
       </header>
+      <dialog ref={about} aria-labelledby="about-title">
+        <img src="/icon.svg" alt="" width="76" height="76" />
+        <h2 id="about-title">Auto Thuyết Minh</h2>
+        <p>Created by thaianhtu1993</p>
+        <strong>This app is free.</strong>
+        <p>
+          If you paid for a copy, ask the seller for a refund.
+          You can also email me to report where you bought it.
+        </p>
+        <a href="mailto:thaianhtu1993@gmail.com">thaianhtu1993@gmail.com</a>
+        <form method="dialog">
+          <button className="primary">Close</button>
+        </form>
+      </dialog>
       <main>
         <div className="row">
           <div>

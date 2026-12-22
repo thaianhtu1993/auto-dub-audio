@@ -18,10 +18,9 @@ header {
   padding: 17px 0;
 }
 .logo {
-  letter-spacing: 1px;
+  vertical-align: middle;
   margin-right: 10px;
 }
-.logo,
 small,
 output {
   color: var(--mint);
@@ -221,4 +220,30 @@ em,
   header small {
     display: none;
   }
+}
+dialog {
+  width: min(390px, 92vw);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #151c26;
+  color: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #05090dcc;
+}
+dialog h2 {
+  margin-top: 8px;
+}
+dialog h2 + p {
+  margin: 2px 0 22px;
+}
+dialog strong,
+dialog a {
+  color: var(--mint);
+}
+dialog form {
+  margin-top: 24px;
 }
