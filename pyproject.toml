@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auto-thuyet-minh"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.6,<1",
+  "starlette>=0.41.3",
+  "pydantic>=2.10,<3",
+  "uvicorn>=0.32,<1"
+]
+
+[project.optional-dependencies]
+test = ["httpx>=0.27,<0.29", "pytest>=8"]
+voice = ["vieneu==3.9.0"]
+
+[tool.setuptools.packages.find]
+include = ["backend*"]

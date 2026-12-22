@@ -1,0 +1,6 @@
+{
+  "name":"auto-thuyet-minh","private":true,"type":"module",
+  "scripts":{"build":"tsc --noEmit && vite build","test":"vitest run --environment jsdom"},
+  "dependencies":{"react":"19.3.1","react-dom":"19.3.1"},
+  "devDependencies":{"@types/react":"19.3.3","@types/react-dom":"19.3.0","@testing-library/react":"16.3.3","@testing-library/dom":"10.4.2","typescript":"5.9.3","vite":"7.3.6","vitest":"3.2.7","jsdom":"29.1.1"}
+}

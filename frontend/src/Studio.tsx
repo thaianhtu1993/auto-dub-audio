@@ -1,0 +1,570 @@
+import { useEffect, useState } from "react";
+import {
+  request,
+  submit,
+  type Voice,
+  type Entry,
+  type Folder,
+  type Job,
+  type Project,
+  type Settings,
+  type Mode,
+} from "./api";
+
+function stamp(ms: number) {
+  return new Date(ms).toISOString().slice(11, 23);
+}
+function finished(job: Job | null) {
+  return !!job && ["completed", "failed", "cancelled"].includes(job.state);
+}
+
+function useJob() {
+  const [id, setId] = useState(localStorage.getItem("job"));
+  const [job, setJob] = useState<Job | null>(null);
+  const [audio, setAudio] = useState("");
+  const [notice, setNotice] = useState("");
+  function follow(next: string) {
+    localStorage.setItem("job", next);
+    setJob(null);
+    setNotice("");
+    setId(next);
+  }
+  function reset() {
+    localStorage.removeItem("job");
+    setJob(null);
+    setId(null);
+    setAudio("");
+    setNotice("");
+  }
+  useEffect(() => {
+    if (!id) return;
+    const url = "/jobs/" + encodeURIComponent(id);
+    let stopped = false,
+      timer: number | undefined,
+      events: EventSource | undefined;
+    function stop() {
+      stopped = true;
+      window.clearTimeout(timer);
+      events?.close();
+    }
+    function receive(row: Job) {
+      if (stopped) return;
+      setNotice("");
+      setJob(row);
+      if (row.result?.audio) setAudio(row.id);
+      if (finished(row)) stop();
+    }
+    async function poll() {
+      try {
+        receive(await request<Job>(url));
+      } catch (e) {
+        if (stopped) return;
+        if (String(e).includes("Unknown job")) {
+          reset();
+          setNotice(String(e));
+          return;
+        }
+        setNotice("Connection lost. Reconnecting…");
+      }
+      if (!stopped) timer = window.setTimeout(poll, 700);
+    }
+    if (typeof EventSource === "undefined") void poll();
+    else {
+      events = new EventSource(url + "/events");
+      events.onmessage = (e) => receive(JSON.parse(e.data));
+      events.onerror = () => {
+        events?.close();
+        if (!stopped) void poll();
+      };
+    }
+    return stop;
+  }, [id]);
+  return {
+    id,
+    job,
+    follow,
+    reset,
+    audio,
+    notice,
+    active: !!id && !finished(job),
+  };
+}
+
+export function Studio() {
+  const [project, setProject] = useState<Project>();
+  const [draft, setDraft] = useState<Partial<Settings>>({});
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [folder, setFolder] = useState<Folder>();
+  const [stack, setStack] = useState<Entry[]>([]);
+  const [movie, setMovie] = useState<Entry>();
+  const [srt, setSrt] = useState<Entry>();
+  const [opening, setOpening] = useState(!localStorage.getItem("project"));
+  const [initialOffset, setInitialOffset] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [seconds, setSeconds] = useState<30 | 300>(30);
+  const [mkv, setMkv] = useState(false);
+  const status = useJob();
+  const { job, active } = status;
+  const p = project && { ...project, ...draft };
+  const cue = p?.segments[index];
+  const start = cue?.start_ms ?? 0;
+  const valid = !!cue && voices.some((v) => v.id === p?.voice);
+  const dirty = Object.keys(draft).length > 0;
+  function change(fields: Partial<Settings>) {
+    setDraft({ ...draft, ...fields });
+  }
+  async function run(action: () => Promise<void>) {
+    setError("");
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      const conflict = String(e).match(/Active job ([a-f0-9]+)/);
+      if (conflict) status.follow(conflict[1]);
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    request<Voice[]>("/voices")
+      .then(setVoices)
+      .catch((e) => setError(String(e)));
+    const id = localStorage.getItem("project");
+    if (id)
+      void run(async () => {
+        try {
+          setProject(
+            await request<Project>("/projects/" + encodeURIComponent(id)),
+          );
+        } catch (e) {
+          setOpening(true);
+          throw e;
+        }
+      });
+  }, []);
+  function browse(path: Entry[]) {
+    void run(async () => {
+      setFolder(
+        await request<Folder>(
+          "/files?path=" + encodeURIComponent(path.at(-1)?.id ?? ""),
+        ),
+      );
+      setStack(path);
+    });
+  }
+  function select(file: Entry) {
+    if (file.kind === "folder") browse([...stack, file]);
+    else if (file.kind === "movie") setMovie(file);
+    else setSrt(file);
+  }
+  function open() {
+    void run(async () => {
+      const next = await request<Project>("/projects", "POST", {
+        movie: movie?.id,
+        srt: srt?.id,
+        offset_ms: initialOffset,
+      });
+      setProject(next);
+      setDraft({});
+      setIndex(0);
+      setOpening(false);
+      setMkv(false);
+      localStorage.setItem("project", next.id);
+      status.reset();
+    });
+  }
+  async function save() {
+    if (!project || !dirty) return project;
+    const updated = await request<Project>(
+      "/projects/" + project.id,
+      "PATCH",
+      draft,
+    );
+    setProject(updated);
+    setDraft({});
+    return updated;
+  }
+  function startJob(mode: Mode) {
+    void run(async () => {
+      const saved = await save();
+      if (!saved) return;
+      status.follow(
+        await submit({
+          project_id: saved.id,
+          mode,
+          start_ms: mode === "full" ? 0 : saved.segments[index].start_ms,
+          segment_id: mode === "audition" ? saved.segments[index].ids[0] : undefined,
+          seconds,
+          include_mkv: mode === "full" && mkv,
+        }),
+      );
+    });
+  }
+  function command(action: string) {
+    void run(async () => {
+      await request("/jobs/" + job?.id + "/" + action, "POST");
+    });
+  }
+  const resume = job && ["paused", "interrupted"].includes(job.state);
+  return (
+    <>
+      <header>
+        <div className="row">
+          <strong>
+            <span className="logo" aria-hidden>
+              ▂▅█▃▆
+            </span>{" "}
+            Auto Thuyết Minh
+          </strong>
+          <small>●　Local studio</small>
+        </div>
+      </header>
+      <main>
+        <div className="row">
+          <div>
+            <small>PROJECT</small>
+            <h1>{project?.title ?? "New narration"}</h1>
+          </div>
+          <button
+            disabled={busy || active || dirty}
+            onClick={() => {
+              setOpening(true);
+              setMovie(undefined);
+              setSrt(undefined);
+              setInitialOffset(0);
+              browse([]);
+            }}
+          >
+            Browse files
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {opening && (
+          <section>
+            <div className="row">
+              <b>
+                {movie?.name ?? "Choose a movie"}　 +　{" "}
+                {srt?.name ?? "Vietnamese SRT"}
+              </b>
+              <label>
+                Offset (ms){" "}
+                <input
+                  type="number"
+                  value={initialOffset}
+                  onChange={(e) => setInitialOffset(Number(e.target.value))}
+                />
+              </label>
+              <button
+                className="primary"
+                disabled={!movie || !srt || busy || active}
+                onClick={open}
+              >
+                Open project
+              </button>
+              {project && (
+                <button onClick={() => setOpening(false)}>Close</button>
+              )}
+            </div>
+            {!folder ? (
+              <p>Browse your local input folder to select both files.</p>
+            ) : (
+              <>
+                <p>{folder.hint}</p>
+                <div className="list">
+                  {!!stack.length && (
+                    <button
+                      disabled={busy}
+                      onClick={() => browse(stack.slice(0, -1))}
+                    >
+                      ↑ Parent folder
+                    </button>
+                  )}
+                  {folder.entries.map((file) => (
+                    <button
+                      disabled={busy}
+                      key={file.id}
+                      aria-pressed={
+                        file.id === movie?.id || file.id === srt?.id
+                      }
+                      onClick={() => select(file)}
+                    >
+                      <small>{file.kind}</small> {file.name}
+                    </button>
+                  ))}
+                  {!folder.entries.length && (
+                    <p>No supported files in this folder.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+        {status.notice && <p role="status">{status.notice}</p>}
+        {(job || status.audio) && (
+          <section aria-live="polite">
+            {job && (
+              <>
+                <div className="row">
+                  <strong>
+                    {job.stage} · {job.state}
+                  </strong>
+                  {!!job.total && (
+                    <span>
+                      <progress max={job.total} value={job.done} /> {job.done} /{" "}
+                      {job.total}
+                    </span>
+                  )}
+                  {active && (
+                    <div>
+                      <button
+                        disabled={busy}
+                        onClick={() => command(resume ? "resume" : "pause")}
+                      >
+                        {resume ? "Resume" : "Pause"}
+                      </button>{" "}
+                      <button disabled={busy} onClick={() => command("cancel")}>
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {job.error && <p role="alert">{job.error}</p>}
+                {job.result?.paths.map((path) => (
+                  <p key={path}>{path}</p>
+                ))}
+              </>
+            )}
+            {status.audio && (
+              <audio
+                aria-label="Last rendered audio"
+                controls
+                src={"/audio/" + status.audio}
+              />
+            )}
+          </section>
+        )}
+        <fieldset disabled={busy || active || opening || !project}>
+          <div className="grid">
+            <section>
+              <div className="row">
+                <h2>Subtitle timeline</h2>
+                <small>
+                  {p
+                    ? p.segments.reduce(
+                        (count, row) => count + row.ids.length,
+                        0,
+                      )
+                    : 0}{" "}
+                  cues
+                </small>
+              </div>
+              <p>Choose a line to set the preview start.</p>
+              <div className="list timeline">
+                {p?.segments.map((row, i) => (
+                  <button
+                    key={row.ids[0]}
+                    aria-pressed={i === index}
+                    onClick={() => setIndex(i)}
+                  >
+                    <time>
+                      {stamp(row.start_ms)} – {stamp(row.end_ms)}
+                    </time>{" "}
+                    <span lang="vi">{row.display}</span>
+                    {row.warnings.map((w) => (
+                      <em key={w}>{w}</em>
+                    ))}
+                  </button>
+                )) ?? <p className="empty">Your subtitles will appear here</p>}
+              </div>
+              {p && cue && (
+                <>
+                  <label>
+                    Spoken text · Cue {cue.ids.join(", ")}
+                    <textarea
+                      lang="vi"
+                      value={p.edits[cue.ids[0]] ?? cue.text}
+                      onChange={(e) =>
+                        change({
+                          edits: { ...p.edits, [cue.ids[0]]: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  <div className="row">
+                    <label>
+                      Offset (ms){" "}
+                      <input
+                        type="number"
+                        value={p.offset_ms}
+                        onChange={(e) =>
+                          change({ offset_ms: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                    <button onClick={() => change({ offset_ms: 0 })}>
+                      Reset offset
+                    </button>
+                    <button
+                      disabled={!dirty}
+                      onClick={() =>
+                        void run(async () => {
+                          await save();
+                        })
+                      }
+                    >
+                      Save changes
+                    </button>
+                    {dirty && (
+                      <button onClick={() => setDraft({})}>Discard</button>
+                    )}
+                  </div>
+                </>
+              )}
+              <div className="preview">
+                <div className="row">
+                  <h2>Audio preview</h2>
+                  <label>
+                    Length{" "}
+                    <select
+                      value={seconds}
+                      onChange={(e) =>
+                        setSeconds(Number(e.target.value) as 30 | 300)
+                      }
+                    >
+                      <option value="30">30 seconds</option>
+                      <option value="300">5 minutes</option>
+                    </select>
+                  </label>
+                </div>
+                <p>
+                  {draft.offset_ms !== undefined
+                    ? "Save to refresh timestamps"
+                    : p
+                      ? stamp(start) +
+                        " – " +
+                        stamp(Math.min(start + seconds * 1000, p.duration_ms))
+                      : "No cue selected"}
+                </p>
+                <div className="row">
+                  <button
+                    className="primary"
+                    disabled={!valid}
+                    onClick={() => startJob("audio")}
+                  >
+                    ▷　Preview mix
+                  </button>
+                  <button disabled={!valid} onClick={() => startJob("clip")}>
+                    Export MKV clip
+                  </button>
+                </div>
+                <p>Listen here or check clip sync in VLC or mpv.</p>
+              </div>
+            </section>
+            <aside>
+              <h2>Voice library</h2>
+              <label>
+                Narrator
+                <select
+                  value={p?.voice ?? ""}
+                  onChange={(e) => change({ voice: e.target.value })}
+                >
+                  {!valid && (
+                    <option value="">Select an installed voice</option>
+                  )}
+                  {voices.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {[v.label, v.accent, v.gender]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!voices.length && (
+                <p>No voices available. Check the local model installation.</p>
+              )}
+              <button disabled={!valid} onClick={() => startJob("audition")}>
+                ▷　Preview voice
+              </button>
+              <hr />
+              <h2>Sound mix</h2>
+              <label>
+                Original track
+                <select
+                  value={p?.track ?? ""}
+                  onChange={(e) => change({ track: Number(e.target.value) })}
+                >
+                  {p?.tracks.map((t) => (
+                    <option key={t.index} value={t.index}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Original audio during speech{" "}
+                <output>{p && Math.round(p.floor * 100) + "%"}</output>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".01"
+                  value={p?.floor ?? 0}
+                  onChange={(e) => change({ floor: Number(e.target.value) })}
+                />
+              </label>
+              <label>
+                Maximum speech speed{" "}
+                <output>{p && p.cap.toFixed(2) + "×"}</output>
+                <input
+                  type="range"
+                  min="1"
+                  max="1.5"
+                  step=".05"
+                  value={p?.cap ?? 1}
+                  onChange={(e) => change({ cap: Number(e.target.value) })}
+                />
+              </label>
+              <hr />
+              <h2>Output</h2>
+              <p>✓　Vietnamese mix · M4A</p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={mkv}
+                  onChange={(e) => setMkv(e.target.checked)}
+                />{" "}
+                Also save dual-audio MKV
+              </label>
+            </aside>
+          </div>
+          <footer className="row">
+            <small>Full export {p && " · " + stamp(p.duration_ms)}</small>
+            {p && (
+              <button
+                onClick={() =>
+                  void run(async () => {
+                    await request("/projects/" + p.id + "/cache", "DELETE");
+                    status.reset();
+                  })
+                }
+              >
+                Clear cache
+              </button>
+            )}
+            <button
+              className="primary"
+              disabled={!valid}
+              onClick={() => startJob("full")}
+            >
+              Generate full mix　→
+            </button>
+          </footer>
+        </fieldset>
+      </main>
+    </>
+  );
+}
