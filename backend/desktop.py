@@ -60,7 +60,7 @@ class Desktop:
                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                 )
                 if result.returncode:
-                    raise ValueError(f"Voice setup failed. Check your connection and {log.name}")
+                    raise ValueError(f"Voice setup failed. See {log.name}")
             candidate.replace(catalog)
 
 

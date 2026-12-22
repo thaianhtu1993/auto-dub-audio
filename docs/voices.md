@@ -7,7 +7,7 @@ The [VieNeu 3.9.0 SDK](https://pypi.org/project/vieneu/3.9.0/) documents ONNX CP
 In the app's Python 3.11 environment, from the repository root, run
 
 ```sh
-python -m pip install vieneu==3.9.0
+python -m pip install '.[voice]'
 DUB_DEVICE=cpu python -m backend.adapters.vieneu
 ```
 

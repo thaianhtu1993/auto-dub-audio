@@ -49,5 +49,6 @@ $env:PATH = "$app/tools;$env:PATH"
 Push-Location $app
 try {
     & $python -E -s -X utf8 -c "import webview, uvicorn, backend.desktop, backend.api.app, vieneu; assert webview.FileDialog.OPEN is not None"
+    & $python -E -s -X utf8 -c "from tokenizers import Tokenizer, models; assert Tokenizer(models.WordLevel({'xin': 0})).encode('xin', add_special_tokens=False).ids == [0]"
 } finally { Pop-Location }
 & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" $installerScript

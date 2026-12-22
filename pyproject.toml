@@ -15,7 +15,8 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["httpx>=0.27,<0.29", "pytest>=8"]
-voice = ["vieneu==3.9.0"]
+# VieNeu 3.9 uses Tokenizer.encode, removed in tokenizers 1.0.0.
+voice = ["vieneu==3.9.0", "tokenizers==0.22.2"]
 desktop = ["pywebview>=6,<7"]
 
 [tool.setuptools.packages.find]
