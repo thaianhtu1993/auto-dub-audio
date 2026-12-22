@@ -49,6 +49,9 @@ def export_full(movie: Path, audio: Path, srt: Path, destination: Path) -> None:
     for index in range(tracks):
         args.extend([f"-disposition:a:{index}", "-default"])
     args.extend([f"-disposition:a:{tracks}", "default"])
+    # Sparse subtitles can trigger FFmpeg's timed queue flush before the
+    # separate AAC input catches up. Wait for packets from every stream.
+    args.extend(["-max_interleave_delta", "0"])
     result = _mux(args, destination)
     if len(result["streams"]) != len(streams) + 2:
         raise ValueError("MKV export missing streams")

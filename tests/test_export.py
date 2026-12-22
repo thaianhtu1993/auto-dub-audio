@@ -53,6 +53,26 @@ class ExportTests(unittest.TestCase):
                          [0, 0, 1])
         self.assertAlmostEqual(float(streams[0]["start_time"]), float(streams[-1]["start_time"]), delta=.04)
 
+    def test_sparse_subtitles_keep_mix_interleaved(self):
+        self.srt.write_text("1\n00:00:25,000 --> 00:00:26,000\nChào!\n", encoding="utf8")
+        movie = self.movie.with_name("long.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        "color=size=160x90:rate=10:d=30", "-i", self.srt,
+                        "-c:v", "mpeg4", "-c:s", "copy", movie], check=True)
+        self.make_audio(30)
+        export_full(movie, self.audio, self.srt, self.output)
+        packets = subprocess.check_output([
+            "ffprobe", "-v", "error", "-show_entries", "packet=stream_index,pts_time",
+            "-of", "csv=p=0", self.output
+        ], text=True)
+        latest = {0: 0., 3: 0.}
+        for row in packets.splitlines():
+            index, pts = row.split(",")[:2]
+            if int(index) in latest:
+                latest[int(index)] = float(pts)
+                self.assertLess(abs(latest[0] - latest[3]), 1.)
+        self.assertGreater(min(latest.values()), 29.)
+
     def check_clip(self, start, codec):
         self.make_audio((2000-start)/1000)
         export_clip(self.movie, self.audio, start, 2000, self.output)
