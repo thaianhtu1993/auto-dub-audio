@@ -8,8 +8,10 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
       - name: Install build tools
@@ -22,7 +24,7 @@ jobs:
       - name: Build and check the app
         shell: pwsh
         run: ./windows/build.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: AutoThuyetMinh-Windows-x64
           path: build/AutoThuyetMinh-Setup.exe
