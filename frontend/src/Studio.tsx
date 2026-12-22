@@ -91,6 +91,8 @@ function useJob() {
 }
 
 export function Studio() {
+  const desktop = new URLSearchParams(location.search).get("desktop") === "1";
+  const [installing, setInstalling] = useState(false);
   const [project, setProject] = useState<Project>();
   const [draft, setDraft] = useState<Partial<Settings>>({});
   const [voices, setVoices] = useState<Voice[]>([]);
@@ -145,6 +147,24 @@ export function Studio() {
         }
       });
   }, []);
+  function pick(kind: "movie" | "srt") {
+    void run(async () => {
+      const file = await request<Entry | null>("/desktop/pick/" + kind, "POST");
+      if (file) select(file);
+    });
+  }
+  function prepare() {
+    void run(async () => {
+      setInstalling(true);
+      try {
+        const rows = await request<Voice[]>("/desktop/prepare", "POST");
+        setVoices(rows);
+        if (project && rows.length) change({ voice: rows[0].id });
+      } finally {
+        setInstalling(false);
+      }
+    });
+  }
   function browse(path: Entry[]) {
     void run(async () => {
       setFolder(
@@ -235,13 +255,23 @@ export function Studio() {
               setMovie(undefined);
               setSrt(undefined);
               setInitialOffset(0);
-              browse([]);
+              if (!desktop) browse([]);
             }}
           >
-            Browse files
+            {desktop ? "New project" : "Browse files"}
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
+        {desktop && !voices.length && (
+          <section>
+            <h2>Set up Vietnamese narration</h2>
+            <p>Connect to the internet for the first download. The app will save the
+              voice model on this PC and test a sample offline. Keep this window open.</p>
+            <button className="primary" disabled={busy || active} onClick={prepare}>
+              {installing ? "Downloading and testing voices…" : "Download Vietnamese voices"}
+            </button>
+          </section>
+        )}
         {opening && (
           <section>
             <div className="row">
@@ -268,7 +298,12 @@ export function Studio() {
                 <button onClick={() => setOpening(false)}>Close</button>
               )}
             </div>
-            {!folder ? (
+            {desktop ? (
+              <div className="row">
+                <button disabled={busy || active} onClick={() => pick("movie")}>Select movie</button>
+                <button disabled={busy || active} onClick={() => pick("srt")}>Select Vietnamese SRT</button>
+              </div>
+            ) : !folder ? (
               <p>Browse your local input folder to select both files.</p>
             ) : (
               <>
@@ -301,6 +336,11 @@ export function Studio() {
               </>
             )}
           </section>
+        )}
+        {desktop && (
+          <button disabled={busy} onClick={() => void run(async () => {
+            await request("/desktop/exports", "POST");
+          })}>Open exports folder</button>
         )}
         {status.notice && <p role="status">{status.notice}</p>}
         {(job || status.audio) && (

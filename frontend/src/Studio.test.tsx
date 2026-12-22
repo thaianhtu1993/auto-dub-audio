@@ -117,3 +117,20 @@ it("restores an interrupted job and sends resume to the same worker job", async 
   fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
   expect(fetch).toHaveBeenCalledWith("/jobs/saved/resume", { method: "POST" });
 });
+
+it("opens the native movie picker and handles cancel", async () => {
+  history.replaceState(null, "", "/?desktop=1");
+  try {
+    const fetch = vi.fn(async (path: string) =>
+      Response.json(path === "/voices" ? [] : null));
+    vi.stubGlobal("fetch", fetch);
+    render(<Studio />);
+    expect(screen.getByText("Download Vietnamese voices")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Select movie" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(
+      "/desktop/pick/movie", expect.objectContaining({method: "POST"})));
+    expect(screen.queryByRole("alert")).toBeNull();
+  } finally {
+    history.replaceState(null, "", "/");
+  }
+});

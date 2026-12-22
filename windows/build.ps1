@@ -1,0 +1,45 @@
+# Run from a clean Windows x64 checkout with PowerShell 7.
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+Set-Location (Split-Path $PSScriptRoot)
+$build = Join-Path $PWD 'build'
+$app = Join-Path $build 'app'
+if (Test-Path $build) { throw 'Move the previous build folder before building again.' }
+New-Item -ItemType Directory -Path "$app/tools","$app/frontend" | Out-Null
+Push-Location frontend
+try {
+    npm install --no-audit --no-fund
+    npm test
+    npm run build
+    Copy-Item dist "$app/frontend" -Recurse
+} finally { Pop-Location }
+
+# Use a private, relocatable CPython distribution. No end-user PATH changes.
+nuget install python -Version 3.11.9 -ExcludeVersion -OutputDirectory $build -NonInteractive -Source https://api.nuget.org/v3/index.json
+Move-Item "$build/python/tools" "$app/runtime"
+$python = "$app/runtime/python.exe"
+& $python -m pip --version
+& $python -m pip install --no-warn-script-location --disable-pip-version-check '.[desktop,voice,test]'
+& $python -m pip check
+Copy-Item backend "$app" -Recurse
+Copy-Item README.md "$app"
+Copy-Item docs "$app" -Recurse
+foreach ($tool in 'ffmpeg.exe','ffprobe.exe') {
+    $binary = (Get-Command $tool).Source
+    if ($binary -like '*chocolatey\bin\*') {
+        # Copy the actual executable rather than the Chocolatey forwarding shim.
+        $binary = (Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter $tool |
+                   Select-Object -First 1).FullName
+    }
+    Copy-Item $binary "$app/tools/$tool"
+}
+$env:PATH = "$app/tools;$env:PATH"
+& "$app/tools/ffmpeg.exe" -version
+& "$app/tools/ffprobe.exe" -version
+& $python -X utf8 -m unittest tests.test_desktop tests.test_api tests.test_store tests.test_projects tests.test_timing
+& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll "/out:$app/AutoThuyetMinh.exe" windows/Launcher.cs
+Push-Location $app
+try {
+    & $python -E -s -X utf8 -c "import webview, uvicorn, backend.desktop, backend.api.app, vieneu; assert webview.FileDialog.OPEN is not None"
+} finally { Pop-Location }
+& "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" windows/setup.iss

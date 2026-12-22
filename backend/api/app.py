@@ -4,13 +4,14 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 from threading import Lock
 import time
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,7 +58,7 @@ def public_job(row: dict) -> dict:
 
 
 def create_app(input_root: Path | None = None, output: Path | None = None,
-               home: Path | None = None, provider: Speech | None = None) -> FastAPI:
+               home: Path | None = None, provider: Speech | None = None, desktop=None) -> FastAPI:
     root = Path(input_root or os.getenv("DUB_INPUT", "~/Movies")).expanduser().resolve()
     exports = Path(output or os.getenv("DUB_OUTPUT", "~/Movies/Dubbed")).expanduser().resolve()
     base = Path(home or os.getenv("DUB_HOME", "~/.cache/auto-dub")).expanduser().resolve()
@@ -66,7 +67,7 @@ def create_app(input_root: Path | None = None, output: Path | None = None,
 
     def validate(payload: dict) -> None:
         for key in ("movie", "srt"):
-            if not Path(payload[key]).resolve(strict=True).is_relative_to(root):
+            if desktop is None and not Path(payload[key]).resolve(strict=True).is_relative_to(root):
                 raise ValueError("Source outside input directory")
         if (Path(payload["output"]).resolve() != exports or
                 not Path(payload["cache"]).resolve().is_relative_to(cache)):
@@ -104,6 +105,13 @@ def create_app(input_root: Path | None = None, output: Path | None = None,
         if (len(hosts) != 1 or not re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?", hosts[0])
                 or origins and origins != [f"{request.url.scheme}://{hosts[0]}"]):
             return JSONResponse({"detail": "Local requests only"}, 403)
+        if desktop is not None:
+            if request.url.path == "/launch/" + desktop.token:
+                response = RedirectResponse("/?desktop=1",status_code=303)
+                response.set_cookie("studio_session",desktop.token,httponly=True,samesite="strict")
+                return response
+            if not secrets.compare_digest(request.cookies.get("studio_session",""),desktop.token):
+                return JSONResponse({"detail":"Open the desktop shortcut"},403)
         return await call_next(request)
 
     @api.exception_handler(RequestValidationError)
@@ -117,8 +125,31 @@ def create_app(input_root: Path | None = None, output: Path | None = None,
     async def failure(request, exc):
         return JSONResponse({"detail": str(exc)}, 404 if str(exc).startswith("Unknown ") else 400)
 
+    if desktop is not None:
+        @api.post("/desktop/pick/{category}")
+        def pick(category: Literal["movie","srt"]):
+            return desktop.pick(category)
+
+        @api.post("/desktop/prepare")
+        def prepare():
+            from backend.adapters.vieneu import create_provider
+            with gate:
+                if store.active():
+                    raise HTTPException(409,"Finish the current job before setting up voices")
+                desktop.prepare()
+                projects.provider = create_provider()
+                return projects.voices()
+
+        @api.post("/desktop/exports")
+        def show_exports():
+            exports.mkdir(parents=True,exist_ok=True)
+            os.startfile(str(exports))
+            return {"folder":str(exports)}
+
     @api.get("/files")
     def files(path: str = ""):
+        if desktop is not None:
+            raise HTTPException(403,"Use the Windows file dialog")
         return list_files(root, path)
 
     @api.get("/voices")
@@ -127,6 +158,9 @@ def create_app(input_root: Path | None = None, output: Path | None = None,
 
     @api.post("/projects")
     def create(body: NewProject):
+        if desktop is not None:
+            return projects.create(desktop.resolve(body.movie,"movie"),
+                                   desktop.resolve(body.srt,"srt"),body.offset_ms)
         return projects.create(resolve_file(root, body.movie, "movie"),
                                resolve_file(root, body.srt, "srt"), body.offset_ms)
 

@@ -4,7 +4,19 @@ Turn a movie and Vietnamese subtitles into a narrated soundtrack. You hear a Vie
 
 **Development build.** Automated tests used synthetic audio. Real Vietnamese speech and the complete browser workflow still need verification. Try a short preview before a full movie. See [test results](docs/validation.md).
 
-## Already installed?
+## Windows desktop · no WSL or terminal
+
+**The installer must be built first.** This checkout includes the [Windows build workflow and instructions](docs/windows.md). The Windows installer has not yet been built or tested here.
+
+1. Once you have the installer, double-click **AutoThuyetMinh-Setup.exe** and follow the prompts. You need 64-bit Windows with [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. Double-click **Auto Thuyết Minh** on your desktop. On first launch, click **Download Vietnamese voices**. Leave the app open and connected while it downloads and checks the model.
+3. Click **Select movie** and **Select Vietnamese SRT**, then **Open project**. You can pick files directly from Windows drives.
+4. Choose a line and narrator. Try **Preview voice**, then **Preview mix** with **30 seconds** selected. Use **Export MKV clip** to check picture sync.
+5. Click **Generate full mix** and use **Open exports folder** to find your files. On future launches just double-click the desktop shortcut.
+
+The Windows installer targets CPU processing. Continue below only if you prefer the developer setup.
+
+## Already installed on WSL2?
 
 Open **Ubuntu** from the Windows Start menu and paste this command.
 
@@ -14,7 +26,7 @@ cd ~/auto-dub-audio && bash start.sh
 
 Wait for **Application startup complete**, then open [Auto Thuyết Minh](http://127.0.0.1:8000) in your Windows browser. Keep Ubuntu open during processing. When finished, click the Ubuntu window and press **Ctrl+C** to stop the app.
 
-## One-time setup on Windows
+## Optional developer setup on Windows with WSL2
 
 These instructions use Ubuntu on WSL2, which runs Linux tools inside Windows. The first setup needs internet access and an administrator account. Start with the CPU. You can [enable an NVIDIA GPU](docs/voices.md) later.
 

@@ -1,6 +1,6 @@
-"""Exclusive Linux worker. Restartable stages own temporary file cleanup."""
+"""Exclusive local worker. Restartable stages own temporary file cleanup."""
 from collections.abc import Callable
-import fcntl
+import os
 import threading
 from typing import BinaryIO
 
@@ -21,7 +21,16 @@ class Worker:
     def start(self) -> None:
         lock = self.store.path.with_name(self.store.path.name + ".lock").open("ab")
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.name == "nt":
+                import msvcrt
+                lock.seek(0)
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                except OSError as exc:
+                    raise BlockingIOError from exc
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.store.recover()
             self._stop.clear()
             self._thread = threading.Thread(target=self._loop, args=(lock,), daemon=True)

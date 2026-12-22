@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from pathlib import Path
 import shutil
 import subprocess
+
+from backend.adapters.process import FLAGS
 from uuid import uuid4
 
 from backend.adapters.media import check_space, probe, publish
@@ -48,7 +50,7 @@ def pace(audio: Path, speed: float) -> Path:
             command = ["ffmpeg","-nostdin","-v","error","-i",audio]
             if speed > 1:
                 command.extend(["-af", f"atempo={speed}"])
-            subprocess.run([*command,"-ac","1","-ar","48000","-c:a","pcm_s16le",part],check=True)
+            subprocess.run([*command,"-ac","1","-ar","48000","-c:a","pcm_s16le",part],creationflags=FLAGS,check=True)
             duration_ms(part)
             part.replace(target)
     return target

@@ -13,3 +13,7 @@
 - The [VieNeu adapter](voices.md) has only been exercised with mocks. Check the real model cache, offline speech, device selection and audio quality. The simulated memory retry changes a batch limit for a single input. It may not reduce peak VRAM.
 - A simultaneous start with no speech window requires retiming or combining lines in the source SRT. The app preserves the original and refuses to silently omit that speech.
 - Test on the home RTX 3070 with networking disconnected. Compare presets on a five-minute dialogue and action scene, then a full film. Record software and model revisions, settings, elapsed time, memory, available temperature readings, retries and warnings. Check sync near the beginning, middle and end. Verify the M4A in an external player and switch MKV tracks.
+
+## Desktop follow-up
+
+The Windows host, native file selection, shortcut installer and manual Windows workflow were added after the initial report. Linux tests cover the file selection boundary and mocked desktop controls. Windows installation, WebView2 startup, HTTP integration, voice download and real audio generation still need [Windows acceptance testing](windows.md).

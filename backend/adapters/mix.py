@@ -4,6 +4,8 @@ from array import array
 import math
 from pathlib import Path
 import subprocess
+
+from backend.adapters.process import FLAGS
 from typing import Iterator
 import wave
 
@@ -26,7 +28,7 @@ def _speech(path: Path) -> array:
             raw = subprocess.check_output([
                 "ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "48000",
                 "-f", "s16le", "-"
-            ])
+            ], creationflags=FLAGS)
     samples = array("h", raw)
     rms = math.sqrt(sum(x*x for x in samples) / max(1, len(samples)))
     if rms < 1:
@@ -86,7 +88,7 @@ def mix(movie: Path, track: int, origin_ms: int, start_ms: int, end_ms: int,
         "-filter_complex", graph, "-map", "[out]", "-c:a", "aac", "-b:a", "192k",
         "-f", "ipod", "-n", destination,
     ]
-    with subprocess.Popen(command, stdin=subprocess.PIPE) as process:
+    with subprocess.Popen(command, creationflags=FLAGS, stdin=subprocess.PIPE) as process:
         assert process.stdin is not None
         with process.stdin:
             for block in _blocks(start_ms, end_ms, clips, floor):

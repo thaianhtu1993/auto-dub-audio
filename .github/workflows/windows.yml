@@ -1,0 +1,29 @@
+name: Build Windows desktop installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          if (!(Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - name: Build and check the app
+        shell: pwsh
+        run: ./windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoThuyetMinh-Windows-x64
+          path: build/AutoThuyetMinh-Setup.exe
+          if-no-files-found: error

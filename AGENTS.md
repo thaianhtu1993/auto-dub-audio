@@ -45,3 +45,7 @@ Defer speaker identification, dialogue separation and multi-character controls u
 - Report errors with the stage and affected cue or segment ID when available. Never silently drop dialogue. Keep private media, generated audio, model weights and caches out of version control.
 - Test timing and voice assignment with a fake synthesizer on CPU. Cover Vietnamese diacritics, gaps, overlaps, overlong speech and cache invalidation when relevant. Use a short synthetic media fixture to verify track selection, duration and sync.
 - Run relevant checks and report what passed, failed or remains untested. Distinguish simulated results from measurements on the target GPU. Update this guide when boundaries or product decisions change.
+
+## Windows desktop
+
+Preserve both the Windows desktop host and WSL browser mode. Keep desktop-only routes behind the launch session. Accept file IDs from native dialogs, never arbitrary client paths. Store writable data outside the installation. Keep model preparation explicit. Check the Windows build instructions in docs/windows.md when changing dependencies.

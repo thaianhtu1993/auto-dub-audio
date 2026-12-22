@@ -7,13 +7,15 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from backend.adapters.process import FLAGS
+
 
 def probe(path: Path) -> dict:
     try:
         result = subprocess.run(
             ["ffprobe", "-v", "error", "-protocol_whitelist", "file",
              "-show_streams", "-show_format", "-of", "json", path.absolute()],
-            capture_output=True, check=True,
+            creationflags=FLAGS, capture_output=True, check=True,
         )
         return json.loads(result.stdout)
     except subprocess.CalledProcessError as error:

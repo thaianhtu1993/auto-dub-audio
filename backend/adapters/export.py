@@ -3,6 +3,8 @@
 from pathlib import Path
 import subprocess
 
+from backend.adapters.process import FLAGS
+
 from backend.adapters.media import probe
 
 
@@ -13,7 +15,7 @@ def _input(path: Path) -> list[str]:
 def _mux(args: list[str], destination: Path) -> dict:
     process = subprocess.run(
         ["ffmpeg", "-nostdin", "-n", "-v", "error", "-xerror", *args,
-         "-f", "matroska", destination.absolute()], capture_output=True,
+         "-f", "matroska", destination.absolute()], creationflags=FLAGS, capture_output=True,
     )
     if process.returncode:
         raise ValueError("MKV export failed " + process.stderr.decode(errors="replace").strip())
@@ -57,7 +59,7 @@ def _keyframe(movie: Path, pts: float) -> bool:
         "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-select_streams", "V:0",
         "-read_intervals", f"{pts}%+#1", "-show_entries", "packet=pts_time,flags",
         "-of", "csv=p=0", movie.absolute(),
-    ], capture_output=True, text=True)
+    ], creationflags=FLAGS, capture_output=True, text=True)
     time, _, flags = result.stdout.partition(",")
     return "K" in flags and time != "N/A" and abs(float(time) - pts) < .0005
 

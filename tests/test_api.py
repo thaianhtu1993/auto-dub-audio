@@ -67,3 +67,18 @@ class ApiTest(TestCase):
             self.assertNotIn("audio_path", events)
             self.assertNotIn("payload", events)
             self.assertNotIn("id: 1\n", events)
+
+    @skipUnless(find_spec("fastapi") and find_spec("httpx"), "requires FastAPI and httpx")
+    def test_desktop_session(self):
+        from fastapi.testclient import TestClient
+        from backend.api.app import create_app
+        from backend.desktop import Desktop
+
+        desktop = Desktop(self.home, lambda _: self.movie)
+        app = create_app(self.root,self.home/"out",self.home,Mock(),desktop)
+        with TestClient(app,base_url="http://127.0.0.1:18763") as client:
+            self.assertEqual(client.post("/desktop/pick/movie").status_code,403)
+            client.get("/launch/"+desktop.token,follow_redirects=False)
+            self.assertEqual(client.get("/files").status_code,403)
+            movie = client.post("/desktop/pick/movie").json()
+            self.assertEqual(desktop.resolve(movie["id"],"movie"),self.movie)
