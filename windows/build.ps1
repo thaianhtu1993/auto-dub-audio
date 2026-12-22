@@ -1,11 +1,20 @@
 # Run from a clean Windows x64 checkout with PowerShell 7.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-Set-Location (Split-Path $PSScriptRoot)
+$launcherSource = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'Launcher.cs')).FullName
+$installerScript = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'setup.iss')).FullName
+Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $build = Join-Path $PWD 'build'
 $app = Join-Path $build 'app'
 if (Test-Path $build) { throw 'Move the previous build folder before building again.' }
 New-Item -ItemType Directory -Path "$app/tools","$app/frontend" | Out-Null
+
+# Pass native absolute paths to the .NET Framework compiler before downloading dependencies.
+$launcher = Join-Path $app 'AutoThuyetMinh.exe'
+$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+& $csc /nologo /target:winexe /platform:x64 /codepage:65001 /reference:System.Windows.Forms.dll "/out:$launcher" $launcherSource
+if (!(Test-Path -LiteralPath $launcher -PathType Leaf)) { throw "Missing launcher: $launcher" }
+
 Push-Location frontend
 try {
     npm ci --include=optional --no-audit --no-fund
@@ -37,9 +46,8 @@ $env:PATH = "$app/tools;$env:PATH"
 & "$app/tools/ffmpeg.exe" -version
 & "$app/tools/ffprobe.exe" -version
 & $python -X utf8 -m unittest tests.test_desktop tests.test_api tests.test_store tests.test_projects tests.test_timing
-& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll "/out:$app/AutoThuyetMinh.exe" windows/Launcher.cs
 Push-Location $app
 try {
     & $python -E -s -X utf8 -c "import webview, uvicorn, backend.desktop, backend.api.app, vieneu; assert webview.FileDialog.OPEN is not None"
 } finally { Pop-Location }
-& "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" windows/setup.iss
+& "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" $installerScript
