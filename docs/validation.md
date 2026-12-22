@@ -5,7 +5,7 @@
 - Python 3.14.4, FFmpeg N-47683 and ffprobe N-66595 from a local tool cache. With DUB_LONG_TEST=1, unittest discovered 50 tests. 49 passed and one HTTP integration test was skipped.
 - Synthetic 31-second and 310-second movies with two original audio tracks and a subtitle. A deterministic test tone stood in for speech. Checks included a near-end excerpt, a 300-second preview, interruption, clip reuse, 880 Hz track selection, MKV defaults, preserved source hashes and identical original packet hashes after packaging.
 - The 30-second audio fixture checked source timing, ducking, recovery and peak values. The test suite also covered conflicting speech, shifted subtitles and auditioning distinct segments sharing one start.
-- Node 26.10.0, Vite 7.3.6 and Vitest 3.2.7. Three mocked UI tests passed and the production build passed. A separate clean Linux x64 build and test passed after npm install --offline --ignore-scripts from cached tarballs. Use npm install for this checkout. npm ci rejected missing optional dependencies for other platforms in the offline lockfile.
+- Node 26.10.0, Vite 7.3.6 and Vitest 3.2.7. Three mocked UI tests passed and the production build passed. A separate clean Linux x64 build and test passed after npm install --offline --ignore-scripts from cached tarballs. The original lockfile lacked Windows binaries. After restoring the optional platform entries, an npm ci dry run for Windows x64 selected Rollup MSVC and esbuild. A clean Linux install with lifecycle scripts disabled passed all four UI tests and the production build.
 
 ## Still open
 

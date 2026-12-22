@@ -8,7 +8,7 @@ if (Test-Path $build) { throw 'Move the previous build folder before building ag
 New-Item -ItemType Directory -Path "$app/tools","$app/frontend" | Out-Null
 Push-Location frontend
 try {
-    npm install --no-audit --no-fund
+    npm ci --include=optional --no-audit --no-fund
     npm test
     npm run build
     Copy-Item dist "$app/frontend" -Recurse
