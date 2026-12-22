@@ -40,3 +40,4 @@ weights/
 *.bundle
 .env
 .env.*
+.setup-tools/

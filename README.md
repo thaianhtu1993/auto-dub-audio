@@ -1,39 +1,138 @@
 # auto-dub-audio · Auto Thuyết Minh
 
-A local, single-user Vietnamese narration studio for WSL2. Select a movie and an already translated UTF-8 SRT. Listen to a narrator, edit spoken lines, preview the mix and export an M4A or MKV. Original dialogue stays audible under the narrator. See [validation status](docs/validation.md) before relying on the voice adapter.
+Turn a movie and Vietnamese subtitles into a narrated soundtrack. You hear a Vietnamese voice over the quieter original dialogue, music and sound effects. The app reads an existing translation, so you need both a movie and a matching Vietnamese subtitle file ending in `.srt`.
 
-## Clone the project
+**Development build.** Automated tests used synthetic audio. Real Vietnamese speech and the complete browser workflow still need verification. Try a short preview before a full movie. See [test results](docs/validation.md).
+
+## Already installed?
+
+Open **Ubuntu** from the Windows Start menu and paste this command.
 
 ```bash
-git clone https://github.com/thaianhtu1993/auto-dub-audio.git
-cd auto-dub-audio
+cd ~/auto-dub-audio && bash start.sh
 ```
 
-## First run
+Wait for **Application startup complete**, then open [Auto Thuyết Minh](http://127.0.0.1:8000) in your Windows browser. Keep Ubuntu open during processing. When finished, click the Ubuntu window and press **Ctrl+C** to stop the app.
 
-Use a WSL2 Linux shell in the repository root. Start with Python 3.11 with venv and pip, Node 22.12+ with npm, and FFmpeg with ffprobe, AAC, libx264 and the amultiply filter on PATH. Use a Linux project directory for scratch I/O. Package installation and initial model preparation need internet access.
+## One-time setup on Windows
+
+These instructions use Ubuntu on WSL2, which runs Linux tools inside Windows. The first setup needs internet access and an administrator account. Start with the CPU. You can [enable an NVIDIA GPU](docs/voices.md) later.
+
+### 1. Open Ubuntu
+
+If you already use Ubuntu on WSL2, skip to step 2. Otherwise, search for **PowerShell** in the Windows Start menu, right-click it, choose **Run as administrator** and run this command.
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Restart Windows when prompted. Open **Ubuntu** from Start and create a Linux username and password. The password stays invisible while you type. See [Microsoft's WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install) if installation fails.
+
+**Run all remaining commands in Ubuntu.** Copy one box at a time, paste with Ctrl+Shift+V or right-click, press Enter and wait for the prompt to return. If a command fails, stop and check the troubleshooting table below.
+
+### 2. Install the tools
+
+This installs Git for downloading the app, FFmpeg for processing movies and Python tools for the voice engine. Enter your Ubuntu password when asked.
 
 ```bash
-python3.11 -m venv .venv
+sudo apt update
+sudo apt install -y git ffmpeg python3-venv ca-certificates curl libsndfile1
+```
+
+Install Node.js for building the browser interface. Skip this box if you already have Node 22.12 or newer and npm. This uses [nvm](https://github.com/nvm-sh/nvm) in your home folder.
+
+```bash
+export NVM_DIR="$HOME/.nvm"
+if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+  git clone --depth 1 --branch v0.40.3 https://github.com/nvm-sh/nvm.git "$NVM_DIR"
+fi
+source "$NVM_DIR/nvm.sh"
+nvm install 22
+node --version
+npm --version
+```
+
+### 3. Download the app
+
+If you already have the project, open its folder in Ubuntu instead. Replace `~/auto-dub-audio` throughout this guide with your actual project folder. The GitHub command requires the repository to have been published and your account to have access.
+
+```bash
+cd ~
+git clone https://github.com/thaianhtu1993/auto-dub-audio.git
+cd ~/auto-dub-audio
+```
+
+If you received **auto-dub-audio.bundle** instead, put it in your Ubuntu home folder and use these commands **instead of** the GitHub download.
+
+```bash
+cd ~
+git clone ~/auto-dub-audio.bundle auto-dub-audio
+cd ~/auto-dub-audio
+```
+
+### 4. Install the app and prepare a voice
+
+Run these commands in the folder containing this README. [uv](https://docs.astral.sh/uv/guides/install-python/) sets up a separate Python 3.11 environment for this app.
+
+```bash
+python3 -m venv .setup-tools
+.setup-tools/bin/python -m pip install uv
+.setup-tools/bin/uv venv --python 3.11 --seed .venv
 source .venv/bin/activate
 python -m pip install -e '.[test,voice]'
 (cd frontend && npm install && npm run build)
+```
+
+Download the voice model and generate a short sample. Allow time for the download to finish.
+
+```bash
 DUB_DEVICE=cpu python -m backend.adapters.vieneu
 DUB_DEVICE=cpu python tests/voice_check.py
 ```
 
-Play the WAV printed by the last command. Repeat that check offline before rendering. If it fails, see [voice setup and GPU options](docs/voices.md). The UI can be built and started without the voice extra or model, but narration requires a prepared voice.
+The check prints a path ending in `check.wav`. To hear it, type `explorer.exe "$(wslpath -w /tmp)"` in Ubuntu, then search for `check.wav` and double-click the newest result. You should hear “Chuyến phà cuối cùng sắp rời bến.” If no sample appears, see the [voice setup guide](docs/voices.md).
 
-Set these paths to existing local media and a writable destination. Use trusted standalone movies and subtitles. The file browser stays under DUB_INPUT. Windows drives are available as paths such as /mnt/d/Movies.
+### 5. Add your movie and start the app
 
 ```bash
-export DUB_INPUT=/mnt/d/Movies
-export DUB_OUTPUT=/mnt/d/Movies/Dubbed
-export DUB_HOME="$HOME/.cache/auto-dub"
-python -m uvicorn backend.api.app:app --host 127.0.0.1 --port 8000
+mkdir -p ~/Movies
+explorer.exe "$(wslpath -w ~/Movies)"
 ```
 
-Open [the studio](http://127.0.0.1:8000) from Windows. Use one server process. To force the CPU adapter set DUB_DEVICE=cpu before launch. DUB_HOME stores SQLite and project audio caches. The voice catalog and model cache have separate paths documented in the voice guide. Keep the same settings across restarts.
+In the File Explorer window, copy your movie and matching Vietnamese subtitle file into the folder. For example, use `My Movie.mkv` and `My Movie.vi.srt`. Then run this in the same Ubuntu window.
+
+```bash
+bash start.sh
+```
+
+When you see **Application startup complete**, open [the studio](http://127.0.0.1:8000). Your completed files go into the **Dubbed** folder inside **Movies**. The first export creates it.
+
+**Already have movies on a Windows drive?** To avoid copying them, use this command each time you start the app instead. The example uses the Windows folder `D:\Movies` and saves to `D:\Movies\Dubbed`. Replace the drive letter and folder as needed.
+
+```bash
+DUB_INPUT="/mnt/d/Movies" bash start.sh
+```
+
+## Your first 30-second test
+
+1. Click **Browse files**, choose your movie and SRT, then click **Open project**.
+2. Select a line where someone is talking. Choose a narrator and click **Preview voice**. Press Play in the audio player.
+3. Choose **30 seconds** and click **Preview mix**. Listen for clear narration and quieter background dialogue.
+4. Click **Export MKV clip** to check the timing with the picture. Open the saved file in VLC or mpv.
+5. When satisfied, click **Generate full mix**. Leave the MKV box unchecked for a smaller audio-only file. Check **Also save dual-audio MKV** if you want one movie file you can open directly.
+
+## Troubleshooting
+
+| What you see | What to try |
+| --- | --- |
+| Browser cannot connect | Keep Ubuntu open, check for startup errors and use http://127.0.0.1:8000 after startup completes. |
+| No voices available | In the project folder run `source .venv/bin/activate`, repeat the two voice commands in step 4, then restart the app. |
+| Movie missing | Check the Movies path printed at startup. The app only lists files inside that folder. |
+| Invalid subtitles | Save the SRT as UTF-8. Check the listed line numbers and confirm the subtitle release matches the movie. |
+| Timing conflicts | Shorten the spoken text for the indicated line. For two lines at the exact same start time, combine or retime them in a copy of the SRT. |
+| GPU memory error | Stop the server with Ctrl+C and run `DUB_DEVICE=cpu bash start.sh`. |
+| npm missing after reopening Ubuntu | Run `source ~/.nvm/nvm.sh` and `nvm use 22` if you installed Node in step 2. |
+| Cannot publish on a Windows drive | Run `DUB_INPUT="/mnt/d/Movies" DUB_OUTPUT="$HOME/Movies/Dubbed" bash start.sh` to save on Linux instead. |
 
 ## Make a mix
 
