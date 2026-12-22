@@ -39,7 +39,12 @@ export type Job = {
   done: number;
   total: number;
   error: string | null;
-  result: { paths: string[]; audio: boolean } | null;
+  result: {
+    paths: string[];
+    audio: boolean;
+    project_id?: string;
+    issues?: { ids: number[]; start_ms: number; excess_ms: number }[];
+  } | null;
   seq: number;
 };
 export type Mode = "audition" | "audio" | "clip" | "full";

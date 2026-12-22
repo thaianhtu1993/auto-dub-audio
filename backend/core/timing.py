@@ -55,11 +55,40 @@ def schedule(
     return result
 
 
-def require_resolved(clips: list[ScheduledClip]) -> None:
-    """Gate finalization while allowing conflicted schedules to be reviewed."""
-    conflicts = [
-        f"cues {item.segment.ids} at {item.segment.start_ms} ms require {item.required_speed}x"
-        for item in clips if item.conflict
-    ]
-    if conflicts:
-        raise ValueError("Timing conflicts: " + "; ".join(conflicts))
+MAX_SHIFT_MS = 250
+
+
+@dataclass(frozen=True)
+class Placement:
+    start_ms: int
+    excess_ms: int
+
+
+def place(segments: list[Segment], paced_ms: list[int], stop_ms: int,
+          preview_start_ms: int = 0, preview_end_ms: int | None = None) -> list[Placement]:
+    """Use measured silence only. Never propagate a delay past one neighbor."""
+    if len(segments) != len(paced_ms) or any(ms <= 0 for ms in paced_ms):
+        raise ValueError("Timing requires one positive paced duration per segment")
+    boundaries = [s.start_ms for s in segments[1:]] + [stop_ms]
+    previous_end = 0
+    result = []
+    for i, segment in enumerate(segments):
+        start = segment.start_ms
+        boundary = boundaries[i]
+        earliest = max(previous_end, start - MAX_SHIFT_MS)
+        if preview_end_ms is not None and start >= preview_end_ms:
+            earliest = start
+        if start >= preview_start_ms:
+            earliest = max(earliest, preview_start_ms)
+        # A delayed neighbor must still finish inside its own original window.
+        # Keep context outside a preview from pushing the selected line later.
+        spare = 0
+        if (i + 1 < len(segments) and preview_start_ms <= start < boundary
+                and (preview_end_ms is None or boundary < preview_end_ms)):
+            spare = max(0, boundaries[i + 1] - boundary - paced_ms[i + 1])
+        at = max(earliest, min(start, boundary - paced_ms[i]))
+        excess = max(0, at + paced_ms[i] - boundary - min(MAX_SHIFT_MS, spare))
+        result.append(Placement(at, excess))
+        # A line awaiting edits cannot force unrelated lines into review.
+        previous_end = boundary if excess else at + paced_ms[i]
+    return result

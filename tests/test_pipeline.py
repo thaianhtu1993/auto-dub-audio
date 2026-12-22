@@ -56,3 +56,22 @@ class PipelineTest(unittest.TestCase):
                         Segment((2,),1000,2000,"Hai","tone")]
             clips = speech_track(job, segments, ToneSpeech(), lambda *_:None, 1000, 4000)
             self.assertEqual([at for at,_ in clips], [1000])
+
+    def test_review_all_conflicts_and_reuse_voice_on_retry(self):
+        from backend.jobs.pipeline import render
+        with tempfile.TemporaryDirectory() as folder:
+            provider = ToneSpeech()
+            job = dict(id="p", cache=folder, output=folder, movie="movie.mkv", voice="tone",
+                       mode="full", duration_ms=1200, cap=1, include_mkv=False,
+                       segments=[dict(ids=[i], start_ms=t, end_ms=t+100, text=text)
+                                 for i, t, text in [(427, 0, "Chào"), (428, 100, "Bạn"),
+                                                    (429, 200, "Khỏe không?")]])
+            stages = []
+            result = render(job, provider, lambda stage, *_: stages.append(stage))
+            self.assertFalse(result["audio"])
+            self.assertEqual([item["ids"][0] for item in result["issues"]], [427, 428])
+            self.assertTrue(any("over limit" in stage for stage in stages))
+            self.assertEqual(provider.calls, 3)
+            job["segments"][0]["text"] = "A lô"
+            render(job, provider, lambda *_: None)
+            self.assertEqual(provider.calls, 4)

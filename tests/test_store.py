@@ -112,3 +112,15 @@ class StoreTests(unittest.TestCase):
         release.set()
         self.assertIsNone(self.wait(job, "cancelled")["result"])
         self.assertIsNone(self.db.active())
+
+    def test_timing_review_releases_job_and_keeps_issues(self):
+        job = self.db.submit({})
+        self.db.claim()
+        result = dict(audio=False, paths=[], issues=[dict(ids=[427], excess_ms=120)])
+        self.db.finish(job, result)
+        row = self.db.get(job)
+        self.assertEqual(row["state"], "review")
+        self.assertEqual(row["result"], result)
+        self.assertIsNone(row["error"])
+        self.assertIsNone(self.db.active())
+        self.db.submit({})

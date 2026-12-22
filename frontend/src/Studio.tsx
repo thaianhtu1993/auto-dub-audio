@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   request,
   submit,
@@ -15,7 +15,7 @@ function stamp(ms: number) {
   return new Date(ms).toISOString().slice(11, 23);
 }
 function finished(job: Job | null) {
-  return !!job && ["completed", "failed", "cancelled"].includes(job.state);
+  return !!job && ["completed", "failed", "cancelled", "review"].includes(job.state);
 }
 
 function useJob() {
@@ -107,9 +107,21 @@ export function Studio() {
   const [index, setIndex] = useState(0);
   const [seconds, setSeconds] = useState<30 | 300>(30);
   const [mkv, setMkv] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const timeline = useRef<HTMLDivElement>(null);
   const status = useJob();
   const { job, active } = status;
   const p = project && { ...project, ...draft };
+  const issues = job?.result?.project_id === p?.id ? job?.result?.issues : undefined;
+  function reviewCue(id: number) {
+    const target = p?.segments.findIndex((row) => row.ids[0] === id);
+    if (target === undefined || target < 0) return;
+    setIndex(target);
+    requestAnimationFrame(() => {
+      timeline.current?.children[target]?.scrollIntoView?.({ block: "nearest" });
+      editor.current?.focus();
+    });
+  }
   const cue = p?.segments[index];
   const start = cue?.start_ms ?? 0;
   const valid = !!cue && voices.some((v) => v.id === p?.voice);
@@ -349,9 +361,11 @@ export function Studio() {
               <>
                 <div className="row">
                   <strong>
-                    {job.stage} · {job.state}
+                    {job.state === "review"
+                      ? "Timing needs review"
+                      : `${job.stage} · ${job.state}`}
                   </strong>
-                  {!!job.total && (
+                  {job.state !== "review" && !!job.total && (
                     <span>
                       <progress max={job.total} value={job.done} /> {job.done} /{" "}
                       {job.total}
@@ -371,6 +385,27 @@ export function Studio() {
                     </div>
                   )}
                 </div>
+                {issues && (
+                  <>
+                    <p>
+                      {issues.length} {issues.length === 1 ? "line needs" : "lines need"} more time.
+                      Select a cue to shorten its spoken text, then retry.
+                      Unchanged lines will reuse cached audio. No file was exported.
+                    </p>
+                    <div className="list" aria-label="Timing conflicts">
+                      {issues.map((issue) => (
+                        <button
+                          key={issue.ids[0]}
+                          disabled={busy || opening}
+                          aria-pressed={cue?.ids[0] === issue.ids[0]}
+                          onClick={() => reviewCue(issue.ids[0])}
+                        >
+                          Cue {issue.ids.join(", ")} · {stamp(issue.start_ms)} · {issue.excess_ms} ms over
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {job.error && <p role="alert">{job.error}</p>}
                 {job.result?.paths.map((path) => (
                   <p key={path}>{path}</p>
@@ -402,7 +437,7 @@ export function Studio() {
                 </small>
               </div>
               <p>Choose a line to set the preview start.</p>
-              <div className="list timeline">
+              <div className="list timeline" ref={timeline}>
                 {p?.segments.map((row, i) => (
                   <button
                     key={row.ids[0]}
@@ -424,6 +459,7 @@ export function Studio() {
                   <label>
                     Spoken text · Cue {cue.ids.join(", ")}
                     <textarea
+                      ref={editor}
                       lang="vi"
                       value={p.edits[cue.ids[0]] ?? cue.text}
                       onChange={(e) =>
@@ -568,6 +604,7 @@ export function Studio() {
                   onChange={(e) => change({ cap: Number(e.target.value) })}
                 />
               </label>
+              <p>Auto timing uses nearby silence for long lines and respects your speed limit.</p>
               <hr />
               <h2>Output</h2>
               <p>✓　Vietnamese mix · M4A</p>

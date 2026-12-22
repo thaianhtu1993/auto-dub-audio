@@ -67,6 +67,12 @@ class ApiTest(TestCase):
             self.assertNotIn("audio_path", events)
             self.assertNotIn("payload", events)
             self.assertNotIn("id: 1\n", events)
+            review = store.submit({})
+            self.assertEqual(store.claim(), review)
+            store.finish(review, dict(paths=[], audio=False, issues=[dict(ids=[427], excess_ms=8)]))
+            events = client.get(f"/jobs/{review}/events").text
+            self.assertIn("review", events)
+            self.assertIn("427", events)
 
     @skipUnless(find_spec("fastapi") and find_spec("httpx"), "requires FastAPI and httpx")
     def test_desktop_session(self):

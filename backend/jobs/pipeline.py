@@ -10,7 +10,7 @@ from uuid import uuid4
 from backend.adapters.media import check_space, probe, publish
 from backend.core.cues import parse_srt
 from backend.core.segments import Segment
-from backend.core.timing import schedule, require_resolved
+from backend.core.timing import fit, place, schedule
 from backend.jobs.clips import clip_key, duration_ms, synthesize
 
 
@@ -66,6 +66,12 @@ def validate(path: Path, expected_ms: int, audio_count=1, video=False):
         raise ValueError(f"Expected {expected_ms} ms but got {actual:.0f} ms")
 
 
+class TimingReview(Exception):
+    def __init__(self, issues: list[dict]):
+        super().__init__("Timing needs review")
+        self.issues = issues
+
+
 def speech_track(job, segments, provider, progress, start, end):
     selected = [s for s in segments if start <= s.start_ms < end+200]
     # Include the preceding segment for its release envelope and the next
@@ -74,38 +80,54 @@ def speech_track(job, segments, provider, progress, start, end):
     selected = before[-1:] + selected
     stop = next((s.start_ms for s in segments if s.start_ms >= end+200),job["duration_ms"])
     raw = []
+    durations = []
+    tight = 0
+    boundaries = [s.start_ms for s in selected[1:]] + [stop]
     for i, segment in enumerate(selected):
-        progress(f"Voice · cue {segment.ids[0]}",i,len(selected))
+        notice = f" · {tight} over limit before auto timing" if tight else ""
+        progress(f"Voice · cue {segment.ids[0]}{notice}", i, len(selected))
         try:
-            raw.append(synthesize(provider,segment.text,segment.voice,Path(job["cache"])))
+            path = synthesize(provider, segment.text, segment.voice, Path(job["cache"]))
+            raw.append(path)
+            durations.append(duration_ms(path))
+            if start <= segment.start_ms < end:
+                tight += int(fit(segment.start_ms, boundaries[i], durations[-1], job["cap"])[1])
         except Exception as exc:
             raise ValueError(f"Speech failed at cue {segment.ids[0]}: {exc}") from exc
-    progress("Timing",len(raw),len(raw))
-    plan = schedule(selected,[duration_ms(p) for p in raw],stop,job["cap"])
-    # Out-of-window neighbors contribute only ducking context. An unresolved
-    # neighbor has no valid envelope and must not prevent reviewing this range.
-    require_resolved([item for item in plan if start <= item.segment.start_ms < end])
-    clips = []
-    for index,(item,path) in enumerate(zip(plan,raw)):
-        if item.conflict:
-            continue
-        progress("Pacing",index,len(raw))
-        boundary = selected[index+1].start_ms if index+1<len(selected) else stop
-        room = boundary-item.segment.start_ms
+
+    plan = schedule(selected, durations, stop, job["cap"])
+    paced_paths = []
+    lengths = []
+    for i, (item, path) in enumerate(zip(plan, raw)):
+        progress("Auto timing", i, len(raw))
+        room = boundaries[i] - item.segment.start_ms
         speed = item.speed
-        paced = pace(path,speed)
-        # atempo rounds to sample windows. Recheck real duration before mixing.
-        for _ in range(2):
-            length = duration_ms(paced)
-            if length <= room or speed >= job["cap"]:
-                break
-            speed = min(job["cap"],speed*(length+10)/room)
-            paced = pace(path,speed)
-        if duration_ms(paced) > room:
-            if not start <= item.segment.start_ms < end:
-                continue
-            raise ValueError(f"Cue {item.segment.ids[0]} overruns at {item.segment.start_ms} ms. Shorten the spoken text.")
-        clips.append((item.segment.start_ms,paced))
+        try:
+            paced = pace(path, speed)
+            # atempo rounds to sample windows. Measure before borrowing silence.
+            for _ in range(2):
+                length = duration_ms(paced)
+                if length <= room or speed >= job["cap"]:
+                    break
+                speed = min(job["cap"], speed * (length + 10) / room)
+                paced = pace(path, speed)
+            lengths.append(duration_ms(paced))
+            paced_paths.append(paced)
+        except Exception as exc:
+            raise ValueError(f"Timing failed at cue {item.segment.ids[0]}: {exc}") from exc
+
+    placements = place(selected, lengths, stop, start, end)
+    clips = []
+    issues = []
+    for segment, placement, path in zip(selected, placements, paced_paths):
+        if placement.excess_ms:
+            if start <= segment.start_ms < end:
+                issues.append(dict(ids=segment.ids, start_ms=segment.start_ms,
+                                   excess_ms=placement.excess_ms))
+            continue
+        clips.append((placement.start_ms, path))
+    if issues:
+        raise TimingReview(issues)
     return clips
 
 
@@ -147,7 +169,11 @@ def render(job, provider, progress):
     start,end = (0,job["duration_ms"]) if full else window(job["start_ms"],job["seconds"],job["duration_ms"])
     size = end-start
     check_space(cache, size*300)
-    clips = speech_track(job,segments,provider,progress,start,end)
+    try:
+        clips = speech_track(job,segments,provider,progress,start,end)
+    except TimingReview as review:
+        progress("Timing review", len(review.issues), len(review.issues))
+        return dict(paths=[], audio=False, issues=review.issues, project_id=job["id"])
     progress("Mixing",len(clips),len(clips))
     audio = cached_mix(job,clips,start,end)
     result = dict(paths=[],audio=True,audio_path=str(audio))

@@ -218,7 +218,7 @@ def create_app(input_root: Path | None = None, output: Path | None = None,
                 if row["seq"] > after:
                     after = row["seq"]
                     yield f"id: {after}\ndata: {json.dumps(row)}\n\n"
-                if row["state"] in {"completed", "failed", "cancelled"}:
+                if row["state"] in {"completed", "failed", "cancelled", "review"}:
                     return
                 time.sleep(.25)
                 row = status(job_id)

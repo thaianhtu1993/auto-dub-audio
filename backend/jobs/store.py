@@ -93,9 +93,12 @@ class Store:
             return bool(row and row[0] == "running")
 
     def finish(self, job: str, result: dict | None = None, error: str | None = None) -> None:
+        state = "failed" if error is not None else "completed"
+        if result and result.get("issues"):
+            state = "review"
         # A completed publication wins over commands arriving after the last checkpoint.
         with self._transaction() as db:
             db.execute("""UPDATE jobs SET state=?,result=?,error=?,pending=NULL,seq=seq+1
                           WHERE id=? AND state='running'""",
-                       ("failed" if error is not None else "completed",
+                       (state,
                         json.dumps(result) if result is not None else None, error, job))

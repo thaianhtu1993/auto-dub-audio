@@ -16,6 +16,12 @@ Turn a movie and Vietnamese subtitles into a narrated soundtrack. You hear a Vie
 
 The Windows installer targets CPU processing. Continue below only if you prefer the developer setup.
 
+### If a line runs long
+
+Auto timing checks each generated line against your maximum speech speed. It uses gaps between lines and can move narration by up to 250 ms without changing subtitle timestamps. The count during generation is preliminary.
+
+If **Timing needs review** appears, select a listed cue, shorten **Spoken text**, and retry the preview or full mix. You can also raise **Maximum speech speed** if the faster delivery sounds comfortable. Keep the project cache to reuse unchanged narration. The app waits to export until every line fits.
+
 ## Already installed on WSL2?
 
 Open **Ubuntu** from the Windows Start menu and paste this command.

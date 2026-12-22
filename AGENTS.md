@@ -32,7 +32,7 @@ Follow the data through these stages.
 1. Parse cues with stable IDs, original text and absolute start/end times in integer milliseconds. Preserve source IDs when grouping cues into speech segments. Keep normalized speech text separate from display text.
 2. Assign a voice to each segment. Today every segment uses the selected narrator. Keep optional speaker identity separate from voice ID so future character assignments can reuse this step. Never assume an SRT identifies speakers.
 3. Synthesize speech from text, voice ID and settings. Return a clip and its measured duration. Keep provider-specific types and device selection inside the adapter.
-4. Schedule clips against the original timeline. Use actual clip durations, flag unresolved overlaps or rushed lines and avoid shifting all later cues. Keep timing decisions independent of the TTS provider.
+4. Schedule clips against the original timeline. Use actual clip durations, flag unresolved overlaps or rushed lines and avoid shifting all later cues. Auto timing can move a line by up to 250 ms into measured silence while respecting the speed cap. Collect unresolved lines for review before mixing. Keep timing decisions independent of the TTS provider.
 5. Render the scheduled speech separately from the background. Drive ducking from scheduled speech intervals. Future dialogue replacement can supply a music-and-effects track and a different mixing policy without changing synthesis or export.
 6. Export from the finished mix. Changing the output container must reuse the mix. Changing ducking must reuse synthesized clips. Include provider, model version, voice, text and synthesis settings in clip cache keys.
 

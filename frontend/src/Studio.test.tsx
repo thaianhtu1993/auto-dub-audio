@@ -134,3 +134,34 @@ it("opens the native movie picker and handles cancel", async () => {
     history.replaceState(null, "", "/");
   }
 });
+
+it("opens the flagged spoken text from a timing review", async () => {
+  localStorage.setItem("project", "p");
+  localStorage.setItem("job", "last");
+  vi.stubGlobal("fetch", async (path: string) => {
+    if (path === "/voices") return Response.json([{ id: "lan", label: "Lan" }]);
+    if (path === "/jobs/last") return Response.json({
+      state: "review", stage: "Timing review", done: 2, total: 2,
+      result: { paths: [], audio: false, project_id: "p", issues: [
+        { ids: [426], start_ms: 0, excess_ms: 80 },
+        { ids: [427], start_ms: 2000, excess_ms: 120 },
+      ] },
+    });
+    return Response.json({
+      id: "p", title: "Movie", voice: "lan", tracks: [], floor: 0.2, cap: 1.25,
+      edits: {}, duration_ms: 5000, offset_ms: 0,
+      segments: ["Chào", "A-lô"].map((text, i) => ({
+        ids: [426 + i], text, display: text, start_ms: i * 2000,
+        end_ms: i * 2000 + 1000, warnings: [],
+      })),
+    });
+  });
+  render(<Studio />);
+  const button = await screen.findByRole("button", { name: /Cue 427 .*120 ms over/ });
+  fireEvent.click(button);
+  const editor = screen.getByLabelText(/Spoken text · Cue 427/) as HTMLTextAreaElement;
+  expect(editor.value).toBe("A-lô");
+  await waitFor(() => expect(document.activeElement).toBe(editor));
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(editor.disabled).toBe(false);
+});
