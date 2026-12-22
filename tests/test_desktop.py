@@ -13,7 +13,7 @@ class DesktopTest(unittest.TestCase):
             bridge = Desktop(folder, lambda kind: movie)
             item = bridge.pick("movie")
             self.assertEqual(item["name"],movie.name)
-            self.assertEqual(bridge.resolve(item["id"],"movie"),movie)
+            self.assertEqual(bridge.resolve(item["id"], "movie"), movie.resolve(strict=True))
             for key, kind in [(item["id"],"srt"),(str(movie),"movie")]:
                 with self.assertRaises(ValueError):
                     bridge.resolve(key,kind)

@@ -20,7 +20,7 @@ class ApiTest(TestCase):
 
     def test_browser_rechecks_symlinks(self):
         token = list_files(self.root, "")["entries"][0]["id"]
-        self.assertEqual(resolve_file(self.root, token, "movie"), self.movie)
+        self.assertEqual(resolve_file(self.root, token, "movie"), self.movie.resolve(strict=True))
         with self.assertRaises(ValueError):
             resolve_file(self.root, "../secret")
         self.movie.unlink()
@@ -81,4 +81,4 @@ class ApiTest(TestCase):
             client.get("/launch/"+desktop.token,follow_redirects=False)
             self.assertEqual(client.get("/files").status_code,403)
             movie = client.post("/desktop/pick/movie").json()
-            self.assertEqual(desktop.resolve(movie["id"],"movie"),self.movie)
+            self.assertEqual(desktop.resolve(movie["id"], "movie"), self.movie.resolve(strict=True))
