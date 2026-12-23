@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from backend.adapters.media import probe
+from backend.core.expression import DEFAULT_EXPRESSION, EXPRESSIONS
 from backend.core.cues import parse_srt
 from backend.core.segments import group
 
@@ -71,6 +72,8 @@ class Projects:
             raise ValueError("Select an available audio track")
         if not 0 <= data["floor"] <= 1 or not 1 <= data["cap"] <= 1.5:
             raise ValueError("Volume or speed out of range")
+        if data.setdefault("expression", DEFAULT_EXPRESSION) not in EXPRESSIONS:
+            raise ValueError("Unknown voice expression")
         subtitle = Path(data["srt"])
         if subtitle.stat().st_size > 16*1024*1024:
             raise ValueError("SRT exceeds 16 MiB")
@@ -97,14 +100,14 @@ class Projects:
             row = con.execute("SELECT data FROM projects WHERE id=?", (project_id,)).fetchone()
         if not row:
             raise ValueError("Unknown project")
-        return json.loads(row[0])
+        return {"expression": DEFAULT_EXPRESSION, **json.loads(row[0])}
 
     def get(self, project_id):
         hidden = {"movie","srt","movie_stamp","srt_stamp","origin_ms"}
         return {k:v for k,v in self._load(project_id).items() if k not in hidden}
 
     def update(self, project_id, patch):
-        if patch.keys() - {"track","offset_ms","edits","floor","cap","voice"}:
+        if patch.keys() - {"track","offset_ms","edits","floor","cap","voice","expression"}:
             raise ValueError("Unexpected project setting")
         return self._save(self._load(project_id) | patch)
 

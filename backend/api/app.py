@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.adapters.speech import Speech
 from backend.api.files import list_files, resolve_file
+from backend.core.expression import Expression
 from backend.jobs.store import Store
 from backend.jobs.worker import Worker
 from backend.projects import Projects
@@ -38,6 +39,7 @@ class Settings(Body):
     offset_ms: int | None = None
     edits: dict[str, str] | None = None
     floor: float | None = Field(default=None, ge=0, le=1)
+    expression: Expression | None = None
     cap: float | None = Field(default=None, ge=1, le=1.5)
 
 

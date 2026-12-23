@@ -17,6 +17,7 @@ export type Settings = {
   edits: Record<string, string>;
   floor: number;
   cap: number;
+  expression: "standard" | "natural" | "cinematic";
 };
 export type Project = Settings & {
   id: string;

@@ -578,6 +578,24 @@ export function Studio() {
               {!voices.length && (
                 <p>No voices available. Check the local model installation.</p>
               )}
+              <label>
+                Voice Expression
+                <select
+                  value={p?.expression ?? "standard"}
+                  onChange={(e) => change({ expression: e.target.value as Settings["expression"] })}
+                >
+                  <option value="standard">Standard</option>
+                  <option value="natural">Natural</option>
+                  <option value="cinematic">Cinematic</option>
+                </select>
+              </label>
+              <p>
+                {p?.expression === "cinematic"
+                  ? "Stronger pace changes follow punctuation and gaps between lines."
+                  : p?.expression === "natural"
+                    ? "Gently varies the pace for questions, exclamations and trailing pauses."
+                    : "Uses the narrator’s original pace until a line needs to fit."}
+              </p>
               <button disabled={!valid} onClick={() => startJob("audition")}>
                 ▷　Preview voice
               </button>

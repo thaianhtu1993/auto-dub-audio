@@ -6,6 +6,8 @@ Build a local, offline Python app with FastAPI and a React/TypeScript UI. Proces
 
 The first release uses one narrator per movie. Let users preview and choose from a library of Vietnamese voices. Show available accents and male/female labels from the voice catalog. Save the selected voice by stable ID. VieNeu-TTS is a candidate pending listening and hardware tests.
 
+Save Voice Expression per project. Standard preserves existing pacing. Natural and Cinematic adjust tempo after synthesis within timing limits.
+
 Keep previews audio-first. Play 30 seconds or five minutes of mixed audio from the selected cue without decoding video. Export that range as an optional standalone MKV for external playback. Only preview clips may transcode video for accurate cuts. Do not embed a video player.
 
 Produce a full-length M4A mix by default. Lower the original soundtrack smoothly during narration and restore it during gaps. Optionally package the same mix in a new MKV with the original video, original audio and subtitles. Never overwrite source files or re-encode video for this export.

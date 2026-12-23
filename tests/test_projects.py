@@ -24,6 +24,11 @@ class ProjectsTest(TestCase):
                 service=Projects(root/"db",root/"cache",root,Catalog())
                 p=service.create(movie,srt)
                 job=service.snapshot(dict(project_id=p["id"],mode="full"))
+                self.assertEqual(job["expression"], "standard")
+                service.update(p["id"], dict(expression="natural"))
+                self.assertEqual(service.snapshot(dict(project_id=p["id"], mode="audio"))["expression"], "natural")
+                with self.assertRaises(ValueError):
+                    service.update(p["id"], dict(expression="unknown"))
                 updated=service.update(p["id"],dict(edits={"1":"Xin chào."},offset_ms=30))
                 self.assertEqual(updated["segments"][0]["start_ms"],30)
                 self.assertEqual(job["segments"][0]["text"],"Chào.")

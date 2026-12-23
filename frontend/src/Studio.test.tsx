@@ -178,3 +178,19 @@ it("shows the free app notice and creator contact from About", async () => {
   expect(screen.getByRole("link").getAttribute("href")).toBe("mailto:thaianhtu1993@gmail.com");
   expect(screen.getByRole("button", { name: "Close" }).closest("form")?.method).toBe("dialog");
 });
+
+it("saves voice expression before auditioning a line", async () => {
+  localStorage.setItem("project", "p");
+  const jobs = server();
+  const fetch = vi.spyOn(globalThis, "fetch");
+  render(<Studio />);
+  await screen.findByText("Movie");
+  const control = screen.getByLabelText("Voice Expression") as HTMLSelectElement;
+  expect(control.value).toBe("standard");
+  fireEvent.change(control, { target: { value: "cinematic" } });
+  fireEvent.click(screen.getByRole("button", { name: /preview voice/i }));
+  await waitFor(() => expect(jobs).toMatchObject([{ mode: "audition" }]));
+  expect(fetch).toHaveBeenCalledWith("/projects/p", expect.objectContaining({
+    method: "PATCH", body: JSON.stringify({ expression: "cinematic" }),
+  }));
+});

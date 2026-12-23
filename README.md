@@ -16,6 +16,12 @@ Turn a movie and Vietnamese subtitles into a narrated soundtrack. You hear a Vie
 
 The Windows installer targets CPU processing. Continue below only if you prefer the developer setup.
 
+### Compare voice expression
+
+Select a line ending in “…” with a gap after it. Try **Preview voice** in **Standard**, then **Cinematic**. Standard keeps the original pace before auto timing. **Natural** gently speeds up questions and exclamations and slows down trailing pauses when time allows. Cinematic makes larger changes and also uses the gap before the next line. These settings adjust tempo only. They do not analyze the actors’ emotions.
+
+Use **Preview mix** to hear the result with auto timing. The project saves your choice for previews and exports and reuses cached speech.
+
 ### If a line runs long
 
 Auto timing checks each generated line against your maximum speech speed. It uses gaps between lines and can move narration by up to 250 ms without changing subtitle timestamps. The count during generation is preliminary.

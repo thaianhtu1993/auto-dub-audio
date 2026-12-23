@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from backend.adapters.media import check_space, probe, publish
 from backend.core.cues import parse_srt
+from backend.core.expression import DEFAULT_EXPRESSION, expression_speed
 from backend.core.segments import Segment
 from backend.core.timing import fit, place, schedule
 from backend.jobs.clips import clip_key, duration_ms, synthesize
@@ -48,7 +49,7 @@ def pace(audio: Path, speed: float) -> Path:
     except (ValueError, FileNotFoundError):
         with temporary(target) as part:
             command = ["ffmpeg","-nostdin","-v","error","-i",audio]
-            if speed > 1:
+            if speed != 1:
                 command.extend(["-af", f"atempo={speed}"])
             subprocess.run([*command,"-ac","1","-ar","48000","-c:a","pcm_s16le",part],creationflags=FLAGS,check=True)
             duration_ms(part)
@@ -101,7 +102,9 @@ def speech_track(job, segments, provider, progress, start, end):
     for i, (item, path) in enumerate(zip(plan, raw)):
         progress("Auto timing", i, len(raw))
         room = boundaries[i] - item.segment.start_ms
-        speed = item.speed
+        preferred = expression_speed(job.get("expression", DEFAULT_EXPRESSION), item.segment,
+                                     boundaries[i], item.clip_ms, job["cap"])
+        speed = max(item.speed, preferred) if item.speed > 1 else preferred
         try:
             paced = pace(path, speed)
             # atempo rounds to sample windows. Measure before borrowing silence.
@@ -109,7 +112,7 @@ def speech_track(job, segments, provider, progress, start, end):
                 length = duration_ms(paced)
                 if length <= room or speed >= job["cap"]:
                     break
-                speed = min(job["cap"], speed * (length + 10) / room)
+                speed = 1.0 if speed < 1 else min(job["cap"], speed * (length + 10) / room)
                 paced = pace(path, speed)
             lengths.append(duration_ms(paced))
             paced_paths.append(paced)
@@ -163,6 +166,14 @@ def render(job, provider, progress):
                        and job.get("segment_id") in (None, s.ids[0]))
         progress("Voice sample",0,1)
         path = synthesize(provider,segment.text,segment.voice,cache)
+        mode_setting = job.get("expression", DEFAULT_EXPRESSION)
+        if mode_setting != "standard":
+            index = segments.index(segment)
+            boundary = (segments[index + 1].start_ms if index + 1 < len(segments)
+                        else job["duration_ms"])
+            speed = expression_speed(mode_setting, segment, boundary, duration_ms(path), job["cap"])
+            if speed != 1:
+                path = pace(path, speed)
         return dict(paths=[],audio=True,audio_path=str(path))
 
     full = mode == "full"
